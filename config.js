@@ -1,0 +1,4 @@
+window.PRODUCTION_LOG_CONFIG = {
+  supabaseUrl: "YOUR_SUPABASE_PROJECT_URL",
+  supabaseAnonKey: "YOUR_SUPABASE_PUBLIC_ANON_KEY"
+};

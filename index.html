@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta name="description" content="Record and review your team's daily product production.">
+  <title>Daily Production Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Daily Production home">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>Production<span class="brand-muted">/log</span></span>
+      </a>
+      <div id="account" class="account hidden">
+        <span id="account-email" class="account-email"></span>
+        <button id="sign-out" class="button button-quiet" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <section id="setup-screen" class="setup-screen hidden" aria-live="polite">
+      <div class="setup-icon" aria-hidden="true">⚙</div>
+      <p class="eyebrow">ONE-TIME SETUP</p>
+      <h1>Connect your production log</h1>
+      <p class="setup-copy">Add your Supabase project URL and public anon key to <code>config.js</code>, then follow the database setup in the README. Your anon key is designed for browser use; keep the database policies enabled.</p>
+    </section>
+
+    <section id="auth-screen" class="auth-screen hidden">
+      <div class="auth-card">
+        <div class="auth-icon" aria-hidden="true">↗</div>
+        <p class="eyebrow">TEAM WORKSPACE</p>
+        <h1>Welcome back</h1>
+        <p class="auth-copy">Sign in to record and review your team's production.</p>
+        <form id="sign-in-form" class="form-stack">
+          <label>Email address
+            <input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required>
+          </label>
+          <label>Password
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+          </label>
+          <button id="sign-in" class="button button-primary button-full" type="submit">Sign in <span aria-hidden="true">→</span></button>
+          <p id="auth-message" class="message" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="app-screen" class="app-screen hidden">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">YOUR TEAM, IN SYNC</p>
+          <h1>Daily production</h1>
+          <p class="page-subtitle">A clear record of what your team makes, every day.</p>
+        </div>
+        <div class="date-chip"><span class="status-dot"></span> Shared team log</div>
+      </div>
+
+      <section class="stats-grid" aria-label="Production summary">
+        <article class="stat-card">
+          <span class="stat-label">Entries for this day</span>
+          <strong id="stat-entries" class="stat-value">0</strong>
+          <span class="stat-foot">production records</span>
+        </article>
+        <article class="stat-card stat-card-accent">
+          <span class="stat-label">Products made</span>
+          <strong id="stat-products" class="stat-value">0</strong>
+          <span class="stat-foot">different products</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Team members</span>
+          <strong id="stat-staff" class="stat-value">0</strong>
+          <span class="stat-foot">contributors for this day</span>
+        </article>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="panel entry-panel" aria-labelledby="entry-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">NEW RECORD</p>
+              <h2 id="entry-title">Log production</h2>
+            </div>
+            <span class="panel-number">01</span>
+          </div>
+          <form id="entry-form" class="entry-form">
+            <div class="field-row">
+              <label>Date
+                <input id="production-date" name="production_date" type="date" required>
+              </label>
+              <label>Shift
+                <select id="shift" name="shift">
+                  <option value="Day">Day</option>
+                  <option value="Evening">Evening</option>
+                  <option value="Night">Night</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+            </div>
+            <label>Staff member
+              <input id="staff-name" name="staff_name" type="text" maxlength="80" placeholder="Name of person recording" required>
+            </label>
+            <label>Product
+              <input id="product" name="product" type="text" maxlength="120" placeholder="e.g. Classic sourdough loaf" required>
+            </label>
+            <div class="field-row quantity-row">
+              <label>Quantity made
+                <input id="quantity" name="quantity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="0" required>
+              </label>
+              <label>Unit
+                <select id="unit" name="unit">
+                  <option>units</option>
+                  <option>kg</option>
+                  <option>g</option>
+                  <option>litres</option>
+                  <option>boxes</option>
+                  <option>cases</option>
+                  <option>batches</option>
+                </select>
+              </label>
+            </div>
+            <label>Notes <span class="optional">Optional</span>
+              <textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="Quality checks, wastage, or other details..."></textarea>
+            </label>
+            <button id="save-entry" class="button button-primary button-full" type="submit">Save production entry <span aria-hidden="true">→</span></button>
+            <p id="entry-message" class="message" role="status"></p>
+          </form>
+        </section>
+
+        <section class="panel records-panel" aria-labelledby="records-title">
+          <div class="panel-heading records-heading">
+            <div>
+              <p class="eyebrow">THE PAPER TRAIL</p>
+              <h2 id="records-title">Production records</h2>
+            </div>
+            <label class="filter-date">View date
+              <input id="filter-date" type="date" aria-label="Filter production records by date">
+            </label>
+          </div>
+          <div id="records-loading" class="records-state hidden"><span class="spinner"></span> Loading records…</div>
+          <div id="records-empty" class="records-state hidden">
+            <span class="empty-icon" aria-hidden="true">＋</span>
+            <strong>No entries for this day</strong>
+            <span>Production logs for the selected date will appear here.</span>
+          </div>
+          <div id="records-list" class="records-list" aria-live="polite"></div>
+          <p id="records-message" class="message" role="status"></p>
+        </section>
+      </div>
+      <footer class="footer-note">Every entry is shared with signed-in members of your team.</footer>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
