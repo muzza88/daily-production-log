@@ -1,205 +1,359 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7f3">
-  <meta name="description" content="Record and review your team's daily product production.">
-  <title>Daily Production Log</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily production record</title>
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<style>
+/* layout: header with date, stat strip, tabs, form card beside table (stacks on phone) */
+:root{--bg:#eef1f4;--surface:#fff;--fg:#17212b;--muted:#5b6975;--line:#d3dae1;--accent:#0b5cab;--on-accent:#fff;--good:#1b7a46;--warn:#9a6200;--bad:#b3261e;--font:Inter,system-ui,sans-serif;--head:"Barlow Condensed",Inter,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--surface:#18212a;--fg:#e6edf3;--muted:#9aa9b6;--line:#2d3a46;--accent:#6cb0f5;--on-accent:#08131f;--good:#5fd093;--warn:#f0b451;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--surface:#18212a;--fg:#e6edf3;--muted:#9aa9b6;--line:#2d3a46;--accent:#6cb0f5;--on-accent:#08131f;--good:#5fd093;--warn:#f0b451;--bad:#ff8a80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--font)}
+*{box-sizing:border-box}
+main{max-width:1100px;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1,h2,.num{font-family:var(--head);margin:0;line-height:1.15}
+h1{font-size:32px}h2{font-size:21px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.between{justify-content:space-between}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.num{font-size:30px;font-variant-numeric:tabular-nums}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 14px}
+button.primary,[role=tab][aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.small{padding:3px 9px;font-size:12px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+form{display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.r,th.r{text-align:right}
+.muted{color:var(--muted)}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:currentColor}
+.chart{display:grid;grid-template-columns:minmax(70px,150px) minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-variant-numeric:tabular-nums}
+.chart span{overflow-wrap:anywhere}.track{display:flex;height:16px;gap:2px}.track i{display:block;background:var(--accent)}.track i+i,.key.rej{background:#d9730d}
+.key{display:inline-block;width:10px;height:10px;background:var(--accent);margin:0 5px 0 12px}
+#report{display:flex;flex-direction:column;gap:16px}#report[hidden]{display:none}
+.depts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.depts button{text-align:left;padding:14px 16px;border-width:2px;background:var(--surface)}
+.depts button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.depts .num,.depts small{display:block}
+.track.goal{margin-top:2px;height:10px}.track.goal i,.key.goal{background:#d32f2f}
+#msg{min-height:1.5em;margin:0}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:1fr 1fr}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap">
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="Daily Production home">
-        <span class="brand-mark" aria-hidden="true">P</span>
-        <span>Production<span class="brand-muted">/log</span></span>
-      </a>
-      <div id="account" class="account hidden">
-        <span id="account-email" class="account-email"></span>
-        <button id="sign-out" class="button button-quiet" type="button">Sign out</button>
-      </div>
-    </header>
+<main>
+  <div class="row between">
+    <h1>Daily production record</h1>
+    <div class="row">
+      <label>Date<input type="date" id="day"></label>
+      <label>View<select id="range"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="365">Last 12 months</option></select></label>
+    </div>
+  </div>
+  <p id="msg" role="status" class="muted">Loading your records…</p>
+  <div class="depts" id="depts"></div>
+  <h2 id="dtitle"></h2>
+  <div class="stats" id="stats"></div>
+  <div class="row" role="tablist">
+    <button role="tab" data-tab="prod">Daily records</button>
+    <button role="tab" data-tab="perf">Staff performance</button>
+    <button role="tab" data-tab="staff">Staff list</button>
+    <button role="tab" data-tab="report">Result report</button>
+  </div>
 
-    <section id="setup-screen" class="setup-screen hidden" aria-live="polite">
-      <div class="setup-icon" aria-hidden="true">⚙</div>
-      <p class="eyebrow">ONE-TIME SETUP</p>
-      <h1>Connect your production log</h1>
-      <p class="setup-copy">Add your Supabase project URL and public anon key to <code>config.js</code>, then follow the database setup in the README. Your anon key is designed for browser use; keep the database policies enabled.</p>
-    </section>
-
-    <section id="auth-screen" class="auth-screen hidden">
-      <div class="auth-card">
-        <div class="auth-icon" aria-hidden="true">↗</div>
-        <p class="eyebrow">TEAM WORKSPACE</p>
-        <h1>Welcome back</h1>
-        <p class="auth-copy">Sign in to record and review your team's production.</p>
-        <form id="sign-in-form" class="form-stack">
-          <label>Email address
-            <input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required>
-          </label>
-          <label>Password
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
-          </label>
-          <button id="sign-in" class="button button-primary button-full" type="submit">Sign in <span aria-hidden="true">→</span></button>
-          <p id="auth-message" class="message" role="status"></p>
-        </form>
-      </div>
-    </section>
-
-    <section id="app-screen" class="app-screen hidden">
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">YOUR TEAM, IN SYNC</p>
-          <h1>Daily production</h1>
-          <p class="page-subtitle">A clear record of what your team makes, every day.</p>
+  <section id="prod" class="split">
+    <div class="card"><h2 id="rtitle">Add record</h2>
+      <form id="rform">
+        <label>Date<input type="date" id="rdate" required></label>
+        <label>Product<input id="product" list="products" required maxlength="80"></label><datalist id="products"></datalist>
+        <div class="two">
+          <label><span id="qlabel">Quantity produced</span><input type="number" id="qty" min="0" step="any" required></label>
+          <label id="uombox">UOM<input id="uom" list="uoms" maxlength="20" placeholder="pcs, kg…"></label>
         </div>
-        <div class="date-chip"><span class="status-dot"></span> Shared team log</div>
-      </div>
-
-      <section class="stats-grid" aria-label="Production summary">
-        <article class="stat-card">
-          <span class="stat-label">Entries for this day</span>
-          <strong id="stat-entries" class="stat-value">0</strong>
-          <span class="stat-foot">production records</span>
-        </article>
-        <article class="stat-card stat-card-accent">
-          <span class="stat-label">Products made</span>
-          <strong id="stat-products" class="stat-value">0</strong>
-          <span class="stat-foot">different products</span>
-        </article>
-        <article class="stat-card">
-          <span class="stat-label">Team members</span>
-          <strong id="stat-staff" class="stat-value">0</strong>
-          <span class="stat-foot">contributors for this day</span>
-        </article>
-      </section>
-
-      <section class="panel report-panel" aria-labelledby="report-title">
-        <div class="panel-heading report-heading">
-          <div>
-            <p class="eyebrow">TEAM PERFORMANCE</p>
-            <h2 id="report-title">Production report</h2>
-            <p id="report-range" class="report-range"></p>
-          </div>
-          <div class="report-actions">
-            <button id="download-report" class="button button-primary" type="button" disabled>Download PDF</button>
-          </div>
+        <datalist id="uoms"><option value="pcs"><option value="kg"><option value="g"><option value="carton"><option value="box"><option value="set"><option value="roll"><option value="metre"><option value="litre"></datalist>
+        <div class="two">
+          <label>Target<input type="number" id="target" min="0" step="any"></label>
+          <label>Rejected quantity<input type="number" id="reject" min="0" step="any"></label>
         </div>
-        <div class="report-filters">
-          <label>Report period
-            <select id="report-period">
-              <option value="day">Daily</option>
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
-            </select>
-          </label>
-          <label>Choose date
-            <input id="report-date" type="date" aria-label="Choose a date in the report period">
-          </label>
-          <div id="report-summary" class="report-summary" aria-live="polite">
-            <span><strong id="report-entry-count">0</strong> entries</span>
-            <span><strong id="report-staff-count">0</strong> staff</span>
-            <span><strong id="report-product-count">0</strong> products</span>
-          </div>
-        </div>
-        <p id="report-message" class="message" role="status"></p>
-        <div id="report-loading" class="records-state hidden"><span class="spinner"></span> Building report…</div>
-        <div id="report-empty" class="records-state hidden">No production entries for this period.</div>
-        <div id="report-comparison" class="report-comparison hidden"></div>
-        <div id="report-table-wrap" class="report-table-wrap">
-          <table class="report-table">
-            <thead>
-              <tr><th scope="col">Staff member</th><th scope="col">Entries</th><th scope="col">Products</th><th scope="col">Production by unit</th></tr>
-            </thead>
-            <tbody id="report-rows"></tbody>
-          </table>
-        </div>
-      </section>
+        <label>Person in charge<select id="pic" required></select></label>
+        <label>Remarks<input id="remarks" maxlength="300"></label>
+        <button class="primary">Save record</button>
+        <button type="button" id="rcancel" hidden>Cancel editing</button>
+      </form>
+    </div>
+    <div class="card"><div class="row between"><h2>Records</h2></div><div class="scroll" id="records"></div></div>
+  </section>
 
-      <div class="workspace-grid">
-        <section class="panel entry-panel" aria-labelledby="entry-title">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">NEW RECORD</p>
-              <h2 id="entry-title">Log production</h2>
-            </div>
-            <span class="panel-number">01</span>
-          </div>
-          <form id="entry-form" class="entry-form">
-            <div class="field-row">
-              <label>Date
-                <input id="production-date" name="production_date" type="date" required>
-              </label>
-              <label>Shift
-                <select id="shift" name="shift">
-                  <option value="Day">Day</option>
-                  <option value="Evening">Evening</option>
-                  <option value="Night">Night</option>
-                  <option value="Other">Other</option>
-                </select>
-              </label>
-            </div>
-            <label>Staff member
-              <input id="staff-name" name="staff_name" type="text" maxlength="80" placeholder="Name of person recording" required>
-            </label>
-            <label>Product
-              <input id="product" name="product" type="text" maxlength="120" placeholder="e.g. Classic sourdough loaf" required>
-            </label>
-            <div class="field-row quantity-row">
-              <label>Quantity made
-                <input id="quantity" name="quantity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="0" required>
-              </label>
-              <label>Unit
-                <select id="unit" name="unit">
-                  <option>units</option>
-                  <option>kg</option>
-                  <option>g</option>
-                  <option>litres</option>
-                  <option>boxes</option>
-                  <option>cases</option>
-                  <option>batches</option>
-                </select>
-              </label>
-            </div>
-            <label>Notes <span class="optional">Optional</span>
-              <textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="Quality checks, wastage, or other details..."></textarea>
-            </label>
-            <button id="save-entry" class="button button-primary button-full" type="submit">Save production entry <span aria-hidden="true">→</span></button>
-            <p id="entry-message" class="message" role="status"></p>
-          </form>
-        </section>
+  <section id="perf" class="split" hidden>
+    <div class="card"><h2>Add performance update</h2>
+      <form id="uform">
+        <label>Staff<select id="ustaff" required></select></label>
+        <label>Date<input type="date" id="udate" required></label>
+        <label>Rating<select id="rating"><option>Excellent</option><option selected>Good</option><option>Needs improvement</option></select></label>
+        <label>Note<textarea id="note" rows="4" required maxlength="1000"></textarea></label>
+        <button class="primary">Save update</button>
+      </form>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="card"><div class="row between"><h2>Output by staff</h2><button class="primary small" id="pdf2">Download PDF report</button></div><div class="scroll" id="scores"></div></div>
+      <div class="card"><h2>Updates</h2><div class="scroll" id="updates"></div></div>
+    </div>
+  </section>
 
-        <section class="panel records-panel" aria-labelledby="records-title">
-          <div class="panel-heading records-heading">
-            <div>
-              <p class="eyebrow">THE PAPER TRAIL</p>
-              <h2 id="records-title">Production records</h2>
-            </div>
-            <label class="filter-date">View date
-              <input id="filter-date" type="date" aria-label="Filter production records by date">
-            </label>
-          </div>
-          <div id="records-loading" class="records-state hidden"><span class="spinner"></span> Loading records…</div>
-          <div id="records-empty" class="records-state hidden">
-            <span class="empty-icon" aria-hidden="true">＋</span>
-            <strong>No entries for this day</strong>
-            <span>Production logs for the selected date will appear here.</span>
-          </div>
-          <div id="records-list" class="records-list" aria-live="polite"></div>
-          <p id="records-message" class="message" role="status"></p>
-        </section>
-      </div>
-      <footer class="footer-note">Every entry is shared with signed-in members of your team. Weekly reports run Monday through Sunday.</footer>
-    </section>
-  </main>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <section id="report" hidden>
+    <div class="row between"><div><span class="key"></span>Good quantity<span class="key rej"></span>Rejected</div><button id="pdf" class="primary">Download PDF report</button></div>
+    <div id="charts" style="display:flex;flex-direction:column;gap:16px"></div>
+  </section>
+
+  <section id="staff" class="split" hidden>
+    <div class="card"><h2>Add staff</h2>
+      <form id="sform">
+        <label>Name<input id="sname" required maxlength="80"></label>
+        <label>Position<input id="srole" maxlength="80"></label>
+        <label>Department<select id="sdept"><option>Production</option><option>Packaging</option></select></label>
+        <button class="primary">Add staff</button>
+      </form>
+    </div>
+    <div class="card"><h2>Staff</h2><div class="scroll" id="stafflist"></div></div>
+  </section>
+  <div class="card"><h2>Backup</h2>
+    <p class="muted">Records are saved in this browser on this device only. Download a backup every week.</p>
+    <div class="row"><button id="backup">Download backup</button><label>Restore from a backup file<input type="file" id="restore" accept=".json,application/json"></label></div>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const data={staff:[],records:[],updates:[]};
+let db=null,dl=null,editing=null,confirming=null,dept='Production';
+const DEPTS=['Production','Packaging'];
+const deptOf=x=>x.dept==='Packaging'?'Packaging':'Production';
+const mine=list=>list.filter(x=>deptOf(x)===dept);
+$('day').value=$('rdate').value=$('udate').value=iso(new Date());
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':'muted'};
+const name=id=>data.staff.find(s=>s.id===id)?.name||'Removed staff';
+const n=v=>Number(v)||0;
+const fmt=v=>v.toLocaleString('en-MY');
+function span(){
+  const v=$('range').value,a=new Date(($('day').value||iso(new Date()))+'T12:00'),b=new Date(a);
+  if(v==='week'){a.setDate(a.getDate()-(a.getDay()+6)%7);b.setTime(a.getTime());b.setDate(a.getDate()+6)}
+  else if(v==='month'){a.setDate(1);b.setMonth(b.getMonth()+1,0)}
+  else if(v==='365')a.setDate(a.getDate()-364);
+  return[iso(a),iso(b)]}
+const PERIOD={day:'Daily',week:'Weekly',month:'Monthly',365:'Yearly'};
+const inSpan=x=>{const[a,b]=span();return x.date>=a&&x.date<=b};
+const unitOf=r=>deptOf(r)==='Production'?String(r.uom||''):'';
+const withUnit=(v,u)=>u?fmt(v)+' '+u:fmt(v);
+function totals(list,f){const m=new Map();for(const r of list)m.set(unitOf(r),(m.get(unitOf(r))||0)+f(r));return m.size?[...m].map(([u,v])=>withUnit(v,u)).join(', '):'0'}
+const good=r=>n(r.qty)-n(r.reject);
+function pct(list){const t=list.filter(r=>n(r.target)>0);if(!t.length)return null;
+  const x=new Set(t.map(unitOf)).size>1?t.reduce((a,r)=>a+good(r)/n(r.target),0)/t.length:t.reduce((a,r)=>a+good(r),0)/t.reduce((a,r)=>a+n(r.target),0);
+  return Math.round(x*100)}
+const tone=p=>p>=100?'good':p>=80?'warn':'bad';
+const table=(head,rows,empty)=>rows.length?`<table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`:`<p class="muted">${empty}</p>`;
+const del=(c,id)=>`<button class="small ${confirming===id?'bad':''}" data-del="${c}" data-id="${esc(id)}">${confirming===id?'Confirm delete':'Delete'}</button>`;
+
+function chartData(){
+  const recs=mine(data.records).filter(inSpan);
+  const group=key=>{const m=new Map();for(const r of recs){const k=key(r),u=unitOf(r),id=JSON.stringify([k,u]),v=m.get(id)||{k,u,good:0,rej:0};v.good+=good(r);v.rej+=n(r.reject);m.set(id,v)}return[...m.values()]};
+  const big=(a,b)=>a.u.localeCompare(b.u)||b.good-a.good;
+  const label=(x,k)=>({...x,k:x.u?`${k} (${x.u})`:k});
+  const yearly=$('range').value==='365';
+  return[[yearly?'Output by month':'Output by date',group(r=>yearly?r.date.slice(0,7):r.date).sort((a,b)=>a.k.localeCompare(b.k)||a.u.localeCompare(b.u)).map(x=>label(x,x.k))],
+    ['Output by staff',group(r=>r.pic).sort(big).map(x=>label(x,name(x.k)))]];
+}
+function productData(){
+  const m=new Map();
+  for(const r of mine(data.records).filter(inSpan)){const k=String(r.product),u=unitOf(r),id=JSON.stringify([k,u]),v=m.get(id)||{k,u,target:0,good:0,skipped:0};
+    if(n(r.target)>0){v.target+=n(r.target);v.good+=good(r)}else v.skipped++;m.set(id,v)}
+  return[...m.values()].sort((a,b)=>a.k.localeCompare(b.k)||a.u.localeCompare(b.u)).map(x=>{const has=x.target>0,diff=Math.round((x.good-x.target)*1000)/1000;
+    return{...x,has,name:x.u?`${x.k} (${x.u})`:x.k,p:has?Math.round(x.good/x.target*100):null,
+      result:!has?'No target':diff<0?'Short '+withUnit(-diff,x.u):diff>0?'Over '+withUnit(diff,x.u):'On target'}})
+}
+const SKIP_NOTE='Good output is quantity minus rejected. Records without a target are left out of this comparison.';
+function productCard(){
+  const rows=productData();
+  if(!rows.length)return '<div class="card"><h2>Product output vs target</h2><p class="muted">No records for this period.</p></div>';
+  const bars=rows.filter(x=>x.has).map(x=>{const max=Math.max(x.good,x.target,1);return `<span>${esc(x.name)}</span><div><div class="track"><i style="width:${x.good/max*100}%"></i></div><div class="track goal"><i style="width:${x.target/max*100}%"></i></div></div><span class="${tone(x.p)}">${x.p}%</span>`}).join('');
+  return `<div class="card"><h2>Product output vs target</h2><p><span class="key"></span>Good output<span class="key goal"></span>Target</p><div class="chart">${bars}</div><div class="scroll">${table('<th>Product</th><th class="r">Target</th><th class="r">Good output</th><th>Result</th><th class="r">Achieved</th>',
+    rows.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${x.has?esc(withUnit(x.target,x.u)):'–'}</td><td class="r">${x.has?esc(withUnit(x.good,x.u)):'–'}</td><td class="${x.has?tone(x.p):'muted'}">${esc(x.result)}</td><td class="r">${x.has?x.p+'%':'–'}</td></tr>`),'')}</div><p class="muted">${SKIP_NOTE}</p></div>`;
+}
+function renderCharts(){
+  $('charts').innerHTML=chartData().map(([title,rows])=>{const maxOf=u=>Math.max(1,...rows.filter(x=>x.u===u).map(x=>x.good+x.rej));
+    return `<div class="card"><h2>${title}</h2>${rows.length?`<div class="chart">${rows.map(x=>`<span>${esc(x.k)}</span><div class="track"><i style="width:${x.good/maxOf(x.u)*100}%"></i><i style="width:${x.rej/maxOf(x.u)*100}%"></i></div><span>${fmt(x.good)} good, ${fmt(x.rej)} rej.</span>`).join('')}</div>`:'<p class="muted">No records for this period. Add records in the Production tab.</p>'}</div>`}).join('')+productCard();
+}
+function makePdf(){
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+  const t=v=>String(v??'').replace(/[^\x20-\x7e\xa0-\xff]/g,'?');
+  const[a,b]=span(),recs=mine(data.records).filter(inSpan).sort((x,z)=>x.date.localeCompare(z.date));
+  const p=pct(recs);
+  let y=18;
+  const room=h=>{if(y+h>282){doc.addPage();y=18}};
+  const text=(v,x,size,bold)=>{doc.setFontSize(size).setFont('helvetica',bold?'bold':'normal').setTextColor(20);doc.text(t(v),x,y)};
+  text(`${PERIOD[$('range').value]} ${dept.toLowerCase()} report`,14,18,true);y+=8;
+  text(a===b?'Date: '+a:`Period: ${a} to ${b}`,14,11);y+=7;
+  for(const line of[`Total: ${totals(recs,r=>n(r.qty))}`,`Good: ${totals(recs,good)}`,`Rejected: ${totals(recs,r=>n(r.reject))}`,`Target achieved: ${p===null?'-':p+'%'}`]){doc.setFontSize(11);for(const part of doc.splitTextToSize(t(line),180)){room(6);text(part,14,11);y+=6}}
+  y+=4;
+  doc.setFillColor(11,92,171).rect(14,y-3,3,3,'F');text('Good',19,9);doc.setFillColor(217,115,13).rect(34,y-3,3,3,'F');text('Rejected',39,9);y+=9;
+  for(const[title,rows]of chartData()){
+    room(20);text(title,14,13,true);y+=7;
+    for(const x of rows){room(7);const max=Math.max(1,...rows.filter(o=>o.u===x.u).map(o=>o.good+o.rej));
+      const label=t(x.k);text(label.length>24?label.slice(0,23)+'.':label,14,9);
+      const g=x.good/max*95,r=x.rej/max*95;
+      if(g>0)doc.setFillColor(11,92,171).rect(62,y-3.5,g,4.5,'F');
+      if(r>0)doc.setFillColor(217,115,13).rect(62+g,y-3.5,r,4.5,'F');
+      text(`${fmt(x.good)} / ${fmt(x.rej)}`,62+g+r+2,9);y+=7}
+    y+=5}
+  const products=productData();
+  const tableAt=(title,head,body)=>{room(30);text(title,14,13,true);
+    doc.autoTable({startY:y+3,head:[head],body:body.map(row=>row.map(t)),styles:{fontSize:8},headStyles:{fillColor:[11,92,171]},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+10};
+  if(products.length){
+    room(30);text('Product output vs target',14,13,true);y+=6;
+    doc.setFillColor(11,92,171).rect(14,y-3,3,3,'F');text('Good output',19,9);doc.setFillColor(211,47,47).rect(44,y-3,3,3,'F');text('Target',49,9);y+=7;
+    for(const x of products.filter(x=>x.has)){room(11);const max=Math.max(x.good,x.target,1),label=t(x.name);
+      text(label.length>24?label.slice(0,23)+'.':label,14,9);
+      if(x.good>0)doc.setFillColor(11,92,171).rect(62,y-3.5,x.good/max*110,3.5,'F');
+      doc.setFillColor(211,47,47).rect(62,y+0.5,x.target/max*110,3.5,'F');
+      text(x.p+'%',176,9);y+=11}
+    text(SKIP_NOTE,14,8);y+=8;
+    tableAt('Target comparison',['Product','Target','Good output','Result','Achieved'],products.map(x=>[x.name,x.has?withUnit(x.target,x.u):'-',x.has?withUnit(x.good,x.u):'-',x.result,x.has?x.p+'%':'-']));
+  }
+  const people=mine(data.staff).map(x=>{const l=recs.filter(r=>r.pic===x.id),p=pct(l);return[x.name,l.length,totals(l,good),totals(l,r=>n(r.reject)),p===null?'-':p+'%']});
+  if(people.length)tableAt('Staff performance',['Staff','Records','Good qty','Reject','Target achieved'],people);
+  tableAt('Production records',['Date','Product','Qty','UOM','Target','Reject','Person in charge','Remarks'],recs.map(r=>[r.date,r.product,r.qty,unitOf(r)||'-',n(r.target)||'-',r.reject,name(r.pic),r.remarks]));
+  const ups=mine(data.updates).filter(inSpan).sort((x,z)=>x.date.localeCompare(z.date));
+  if(ups.length)tableAt('Staff performance updates',['Date','Staff','Rating','Note'],ups.map(u=>[u.date,name(u.staff),u.rating,u.note]));
+  return doc;
+}
+const subs=new Map();
+let staffReady=false,failed=false,slow=null;
+const loading=()=>!staffReady||[...subs.values()].some(x=>!x.ready);
+function loadFailed(){failed=true;say('Could not load your records. Reload the page to try again.',true)}
+function loadState(){
+  if(failed)return;
+  if([...subs.values()].some(x=>x.full))return say('One month has more than 1,000 entries, so totals are incomplete.',true);
+  if(!loading()){clearTimeout(slow);slow=null;if(/records…/.test($('msg').textContent))say('');return}
+  say('Loading your records…');
+  if(!slow)slow=setTimeout(()=>{if(loading())say('Still trying to reach your records…',true)},10000);
+}
+function sync(){
+  if(!db)return;
+  const end=new Date(span()[1]+'T12:00'),wanted=new Set();
+  for(let i=0;i<13;i++){const m=iso(new Date(end.getFullYear(),end.getMonth()-i,1)).slice(0,7);wanted.add('records/'+m);wanted.add('updates/'+m)}
+  const rebuild=c=>data[c]=[...subs].filter(([k])=>k.startsWith(c+'/')).flatMap(([,x])=>x.rows);
+  for(const[k,x]of subs)if(!wanted.has(k)){x.stop?.();subs.delete(k);rebuild(k.split('/')[0])}
+  for(const k of wanted){
+    if(subs.has(k))continue;
+    const[c,m]=k.split('/'),x={rows:[],ready:false,full:false};subs.set(k,x);
+    x.stop=db.collection(c).where('date','>=',m+'-01').where('date','<=',m+'-31').orderBy('date','desc').limit(1000).onSnapshot(snap=>{
+      if(subs.get(k)!==x)return;
+      x.rows=snap.docs.map(d=>({...d.data(),id:d.id}));x.full=snap.docs.length===1000;
+      if(!snap.metadata.fromCache)x.ready=true;
+      rebuild(c);loadState();render();
+    },loadFailed);
+  }
+  loadState();
+}
+function render(){
+  sync();
+  renderCharts();
+  const staff=mine(data.staff);
+  $('depts').innerHTML=DEPTS.map(d=>{const l=data.records.filter(r=>deptOf(r)===d&&inSpan(r));return `<button data-dept="${d}" aria-pressed="${d===dept}">${d} department<span class="num">${esc(totals(l,r=>n(r.qty)))}</span><small class="muted">total quantity, ${data.staff.filter(x=>deptOf(x)===d).length} staff</small></button>`}).join('');
+  $('dtitle').textContent=dept+' department';
+  $('qlabel').textContent=dept==='Packaging'?'Quantity packed':'Quantity produced';
+  const recs=mine(data.records).filter(inSpan).sort((a,b)=>b.date.localeCompare(a.date)||n(b.at)-n(a.at));
+  const rej=recs.reduce((a,r)=>a+n(r.reject),0),p=pct(recs);
+  $('uombox').hidden=dept!=='Production';$('uom').required=dept==='Production';
+  $('stats').innerHTML=[['Total quantity',esc(totals(recs,r=>n(r.qty))),''],['Good quantity',esc(totals(recs,good)),''],['Rejected',esc(totals(recs,r=>n(r.reject))),rej?'bad':''],['Target achieved',p===null?'–':p+'%',p===null?'':tone(p)]]
+    .map(([l,v,c])=>`<div class="card"><div class="muted">${l}</div><div class="num ${c}">${v}</div></div>`).join('');
+  $('records').innerHTML=table('<th>Date</th><th>Product</th><th class="r">Qty</th><th class="r">Target</th><th class="r">Reject</th><th>Person in charge</th><th></th>',
+    recs.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.product)}<div class="muted">${esc(r.remarks)}</div></td><td class="r">${esc(withUnit(n(r.qty),unitOf(r)))}</td><td class="r">${n(r.target)?fmt(n(r.target)):'–'}</td><td class="r">${fmt(n(r.reject))}</td><td>${esc(name(r.pic))}</td><td><button class="small" data-edit="${esc(r.id)}">Edit</button> ${del('records',r.id)}</td></tr>`),
+    staff.length?'No records for this period. Add one with the form.':'Start by adding your staff in the Staff list tab, then add production records here.');
+  const ups=mine(data.updates).filter(inSpan).sort((a,b)=>b.date.localeCompare(a.date));
+  const scores=staff.map(s=>{const l=recs.filter(r=>r.pic===s.id);return{s,l,good:totals(l,good),rej:totals(l,r=>n(r.reject)),p:pct(l)}}).sort((a,b)=>(b.p??-1)-(a.p??-1));
+  $('scores').innerHTML=table('<th>Staff</th><th class="r">Records</th><th class="r">Good qty</th><th class="r">Reject</th><th>Target achieved</th>',
+    scores.map(x=>`<tr><td>${esc(x.s.name)}</td><td class="r">${x.l.length}</td><td class="r">${esc(x.good)}</td><td class="r">${esc(x.rej)}</td><td>${x.p===null?'<span class="muted">No target</span>':`<div class="${tone(x.p)}">${x.p}%<div class="bar"><i style="width:${Math.max(0,Math.min(x.p,100))}%"></i></div></div>`}</td></tr>`),'Add staff in the Staff list tab first.');
+  $('updates').innerHTML=table('<th>Date</th><th>Staff</th><th>Rating</th><th>Note</th><th></th>',
+    ups.map(u=>`<tr><td>${esc(u.date)}</td><td>${esc(name(u.staff))}</td><td class="${u.rating==='Excellent'?'good':u.rating==='Good'?'':'warn'}">${esc(u.rating)}</td><td>${esc(u.note)}</td><td>${del('updates',u.id)}</td></tr>`),'No updates for this period.');
+  $('stafflist').innerHTML=table('<th>Name</th><th>Position</th><th></th>',staff.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.role)}</td><td>${del('staff',s.id)}</td></tr>`),'No staff yet. Add the first person with the form.');
+  for(const id of['pic','ustaff']){const v=$(id).value;$(id).innerHTML=`<option value="">${staff.length?'Choose a person':'Add staff first'}</option>`+staff.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');$(id).value=v}
+  $('products').innerHTML=[...new Set(mine(data.records).map(r=>r.product))].map(x=>`<option value="${esc(x)}">`).join('');
+}
+
+function tab(t){for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);for(const s of['prod','perf','staff','report'])$(s).hidden=s!==t}
+tab('prod');
+function stopEdit(){editing=null;for(const i of['product','qty','uom','target','reject','remarks'])$(i).value='';$('rtitle').textContent='Add record';$('rcancel').hidden=true}
+
+async function write(job,done){
+  if(!db){say('Saving is blocked in this browser. Turn off private browsing and reload.',true);return false}
+  try{await job();say(done);return true}catch(e){say(e.code==='quota_exceeded'?'Storage is full. Download a backup, then delete old records.':'Could not save. Check your connection and that you have edit access, then try again.',true);return false}
+}
+$('rform').onsubmit=async e=>{e.preventDefault();
+  if(n($('reject').value)>n($('qty').value))return say('Rejected quantity cannot be more than quantity produced.',true);
+  const doc={dept,date:$('rdate').value,product:$('product').value.trim(),qty:n($('qty').value),uom:dept==='Production'?$('uom').value.trim():'',target:n($('target').value),reject:n($('reject').value),pic:$('pic').value,remarks:$('remarks').value.trim(),at:Date.now()};
+  const id=editing;
+  if(await write(()=>id?db.collection('records').doc(id).set(doc):db.collection('records').add(doc),'Record saved.')){$('day').value=doc.date;stopEdit();render()}};
+$('uform').onsubmit=async e=>{e.preventDefault();
+  const doc={dept,staff:$('ustaff').value,date:$('udate').value,rating:$('rating').value,note:$('note').value.trim()};
+  if(await write(()=>db.collection('updates').add(doc),'Update saved.')){$('note').value='';$('day').value=doc.date;render()}};
+$('sform').onsubmit=async e=>{e.preventDefault();
+  if(await write(()=>db.collection('staff').add({name:$('sname').value.trim(),role:$('srole').value.trim(),dept:$('sdept').value}),'Staff added.')){$('sname').value=$('srole').value=''}};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab)tab(d.tab);
+  if(d.dept&&d.dept!==dept){dept=d.dept;confirming=null;stopEdit();$('sdept').value=dept;render()}
+  if(d.edit){const r=data.records.find(x=>x.id===d.edit);if(!r)return;editing=r.id;$('rdate').value=r.date;for(const i of['product','qty','uom','target','reject','remarks','pic'])$(i).value=r[i]??'';$('rtitle').textContent='Edit record';$('rcancel').hidden=false;$('rform').scrollIntoView({behavior:'smooth'})}
+  if(d.del){if(confirming!==d.id){confirming=d.id;render();return}confirming=null;if(editing===d.id)stopEdit();await write(()=>db.collection(d.del).doc(d.id).delete(),'Deleted.');render()}
+});
+$('rcancel').onclick=stopEdit;
+$('product').onchange=()=>{const last=mine(data.records).find(r=>r.product===$('product').value.trim()&&r.uom);if(last)$('uom').value=last.uom};
+$('day').onchange=$('range').onchange=render;
+$('pdf').onclick=$('pdf2').onclick=async()=>{
+  if(db&&loading())return say('Records are still loading. Try again in a moment.',true);
+  if(!window.jspdf)return say('The PDF tool did not load. Reload the page and try again.',true);
+  const[a,b]=span();
+  try{await dl.save({filename:`${PERIOD[$('range').value].toLowerCase()}-${dept.toLowerCase()}-report-${a}-to-${b}.pdf`,data:makePdf().output('blob')});say('PDF report ready.')}catch(e){if(e.code!=='declined')say('Could not create the PDF. Try again.',true)}};
+render();
+// Storage: everything is kept in this browser's localStorage.
+const KEY='daily-production-record-v1',NAMES=['staff','records','updates'],listeners=new Set();
+function load(){const x=JSON.parse(localStorage.getItem(KEY)||'{}');for(const c of NAMES)x[c]=x[c]||{};return x}
+function save(x){try{localStorage.setItem(KEY,JSON.stringify(x))}catch(e){throw{code:e.name==='QuotaExceededError'?'quota_exceeded':'unavailable'}}listeners.forEach(f=>f())}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+function collection(c,filters=[]){return{
+  where:(f,o,v)=>collection(c,[...filters,[f,o,v]]),
+  orderBy(){return this},limit(){return this},
+  doc:id=>({set:async d=>{const x=load();x[c][id]=d;save(x)},delete:async()=>{const x=load();delete x[c][id];save(x)}}),
+  add:async d=>{const x=load();x[c][newId()]=d;save(x)},
+  onSnapshot(next){const run=()=>next({metadata:{fromCache:false},docs:Object.entries(load()[c]).filter(([,d])=>filters.every(([f,o,v])=>o==='>='?d[f]>=v:d[f]<=v)).map(([id,d])=>({id,data:()=>d}))});
+    listeners.add(run);setTimeout(run);return()=>listeners.delete(run)}
+}}
+dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+$('backup').onclick=()=>dl.save({filename:`production-backup-${iso(new Date())}.json`,data:new Blob([JSON.stringify(load())],{type:'application/json'})});
+$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+  try{const from=JSON.parse(await file.text()),x=load();
+    if(!NAMES.every(c=>from[c]&&typeof from[c]==='object'))throw 0;
+    for(const c of NAMES)Object.assign(x[c],from[c]);
+    save(x);say('Backup restored.')}catch{say('This file could not be restored. Choose a backup file from this app.',true)}
+  e.target.value=''};
+window.addEventListener('storage',()=>listeners.forEach(f=>f()));
+try{save(load());db={collection}}catch{say('Saving is blocked in this browser. Turn off private browsing and reload.',true)}
+render();
+if(db)db.collection('staff').onSnapshot(snap=>{
+  data.staff=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  staffReady=true;loadState();render();
+});
+</script>
 </body>
 </html>
