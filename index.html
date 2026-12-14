@@ -45,13 +45,22 @@ td.r,th.r{text-align:right}
 .depts button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 .depts .num,.depts small{display:block}
 .track.goal{margin-top:2px;height:10px}.track.goal i,.key.goal{background:#d32f2f}
+#login{max-width:360px}main.locked>:not(#login):not(#msg):not(h1){display:none!important}
+main.staff #ucard,main.staff #uplist,main.staff #scard,main.staff [data-del="staff"],main.staff #backup{display:none}
 #msg{min-height:1.5em;margin:0}
 @media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:1fr 1fr}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap">
 </head>
 <body>
-<main>
+<main class="locked">
+  <div class="card" id="login" hidden><h2>Sign in</h2>
+    <form id="lform">
+      <label>Email<input type="email" id="email" autocomplete="username" required></label>
+      <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+      <button class="primary">Sign in</button>
+    </form>
+  </div>
   <div class="row between">
     <h1>Daily production record</h1>
     <div class="row">
@@ -94,7 +103,7 @@ td.r,th.r{text-align:right}
   </section>
 
   <section id="perf" class="split" hidden>
-    <div class="card"><h2>Add performance update</h2>
+    <div class="card" id="ucard"><h2>Add performance update</h2>
       <form id="uform">
         <label>Staff<select id="ustaff" required></select></label>
         <label>Date<input type="date" id="udate" required></label>
@@ -105,7 +114,7 @@ td.r,th.r{text-align:right}
     </div>
     <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
       <div class="card"><div class="row between"><h2>Output by staff</h2><button class="primary small" id="pdf2">Download PDF report</button></div><div class="scroll" id="scores"></div></div>
-      <div class="card"><h2>Updates</h2><div class="scroll" id="updates"></div></div>
+      <div class="card" id="uplist"><h2>Updates</h2><div class="scroll" id="updates"></div></div>
     </div>
   </section>
 
@@ -115,7 +124,7 @@ td.r,th.r{text-align:right}
   </section>
 
   <section id="staff" class="split" hidden>
-    <div class="card"><h2>Add staff</h2>
+    <div class="card" id="scard"><h2>Add staff</h2>
       <form id="sform">
         <label>Name<input id="sname" required maxlength="80"></label>
         <label>Position<input id="srole" maxlength="80"></label>
@@ -125,13 +134,11 @@ td.r,th.r{text-align:right}
     </div>
     <div class="card"><h2>Staff</h2><div class="scroll" id="stafflist"></div></div>
   </section>
-  <div class="card"><h2>Backup</h2>
-    <p class="muted">Records are saved in this browser on this device only. Download a backup every week.</p>
-    <div class="row"><button id="backup">Download backup</button><label>Restore from a backup file<input type="file" id="restore" accept=".json,application/json"></label></div>
-  </div>
+  <div class="row between"><span class="muted" id="who"></span><div class="row"><button id="backup">Download backup</button><button id="signout">Sign out</button></div></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -297,7 +304,7 @@ tab('prod');
 function stopEdit(){editing=null;for(const i of['product','qty','uom','target','reject','remarks'])$(i).value='';$('rtitle').textContent='Add record';$('rcancel').hidden=true}
 
 async function write(job,done){
-  if(!db){say('Saving is blocked in this browser. Turn off private browsing and reload.',true);return false}
+  if(!db){say('Please sign in first.',true);return false}
   try{await job();say(done);return true}catch(e){say(e.code==='quota_exceeded'?'Storage is full. Download a backup, then delete old records.':'Could not save. Check your connection and that you have edit access, then try again.',true);return false}
 }
 $('rform').onsubmit=async e=>{e.preventDefault();
@@ -326,34 +333,71 @@ $('pdf').onclick=$('pdf2').onclick=async()=>{
   const[a,b]=span();
   try{await dl.save({filename:`${PERIOD[$('range').value].toLowerCase()}-${dept.toLowerCase()}-report-${a}-to-${b}.pdf`,data:makePdf().output('blob')});say('PDF report ready.')}catch(e){if(e.code!=='declined')say('Could not create the PDF. Try again.',true)}};
 render();
-// Storage: everything is kept in this browser's localStorage.
-const KEY='daily-production-record-v1',NAMES=['staff','records','updates'],listeners=new Set();
-function load(){const x=JSON.parse(localStorage.getItem(KEY)||'{}');for(const c of NAMES)x[c]=x[c]||{};return x}
-function save(x){try{localStorage.setItem(KEY,JSON.stringify(x))}catch(e){throw{code:e.name==='QuotaExceededError'?'quota_exceeded':'unavailable'}}listeners.forEach(f=>f())}
+// Storage: shared records in Supabase. Row level security decides who can read and change them.
+// The publishable key below is meant to be public.
+const SUPABASE_URL='https://cuxrtyvocyajqulvtmpa.supabase.co',SUPABASE_KEY='sb_publishable_qRug24XMNdNubLw5J_9RwA_UiJ8X5s9';
+const NAMES=['staff','records','updates'],listeners=new Set();
+let cache={staff:{},records:{},updates:{}},sb=null,user=null,timer=null;
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const notify=()=>listeners.forEach(f=>f());
+async function refresh(){
+  const next={staff:{},records:{},updates:{}};
+  for(let from=0;;from+=1000){
+    const{data:rows,error}=await sb.from('dpr_docs').select('collection,id,data').order('collection').order('id').range(from,from+999);
+    if(error)throw error;
+    for(const r of rows)next[r.collection][r.id]=r.data;
+    if(rows.length<1000)break;
+  }
+  if(!user)return;
+  cache=next;notify();
+}
+async function change(query){
+  const{data:rows,error}=await query.select('id');
+  if(error||!rows.length)throw{code:'unavailable'};
+  await refresh();
+}
 function collection(c,filters=[]){return{
   where:(f,o,v)=>collection(c,[...filters,[f,o,v]]),
   orderBy(){return this},limit(){return this},
-  doc:id=>({set:async d=>{const x=load();x[c][id]=d;save(x)},delete:async()=>{const x=load();delete x[c][id];save(x)}}),
-  add:async d=>{const x=load();x[c][newId()]=d;save(x)},
-  onSnapshot(next){const run=()=>next({metadata:{fromCache:false},docs:Object.entries(load()[c]).filter(([,d])=>filters.every(([f,o,v])=>o==='>='?d[f]>=v:d[f]<=v)).map(([id,d])=>({id,data:()=>d}))});
+  doc:id=>({set:d=>change(sb.from('dpr_docs').update({data:d,updated_at:new Date().toISOString()}).eq('collection',c).eq('id',id)),
+    delete:()=>change(sb.from('dpr_docs').delete().eq('collection',c).eq('id',id))}),
+  add:d=>change(sb.from('dpr_docs').insert({collection:c,id:newId(),data:d})),
+  onSnapshot(next){const run=()=>next({metadata:{fromCache:false},docs:Object.entries(cache[c]).filter(([,d])=>filters.every(([f,o,v])=>o==='>='?d[f]>=v:d[f]<=v)).map(([id,d])=>({id,data:()=>d}))});
     listeners.add(run);setTimeout(run);return()=>listeners.delete(run)}
 }}
 dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
-$('backup').onclick=()=>dl.save({filename:`production-backup-${iso(new Date())}.json`,data:new Blob([JSON.stringify(load())],{type:'application/json'})});
-$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;
-  try{const from=JSON.parse(await file.text()),x=load();
-    if(!NAMES.every(c=>from[c]&&typeof from[c]==='object'))throw 0;
-    for(const c of NAMES)Object.assign(x[c],from[c]);
-    save(x);say('Backup restored.')}catch{say('This file could not be restored. Choose a backup file from this app.',true)}
-  e.target.value=''};
-window.addEventListener('storage',()=>listeners.forEach(f=>f()));
-try{save(load());db={collection}}catch{say('Saving is blocked in this browser. Turn off private browsing and reload.',true)}
+$('backup').onclick=()=>dl.save({filename:`production-backup-${iso(new Date())}.json`,data:new Blob([JSON.stringify(cache)],{type:'application/json'})});
+const showLogin=()=>{$('login').hidden=false;document.querySelector('main').classList.add('locked')};
+const reload=()=>{clearTimeout(timer);timer=setTimeout(()=>user&&refresh().catch(()=>say('Connection lost. Records may be out of date.',true)),400)};
+async function start(session){
+  user=session.user;say('Loading your records…');
+  const{data:member,error}=await sb.from('dpr_members').select('role').maybeSingle();
+  if(error)return say('Could not connect. Check your internet and reload.',true);
+  if(!member){await sb.auth.signOut();user=null;return say('This email is not allowed to use the app. Ask the owner to add you.',true)}
+  try{await refresh()}catch{return say('Could not load your records. Reload the page to try again.',true)}
+  const main=document.querySelector('main');main.classList.remove('locked');main.classList.toggle('staff',member.role!=='admin');
+  $('login').hidden=true;$('who').textContent='Signed in as '+user.email;
+  db={collection};
+  db.collection('staff').onSnapshot(snap=>{
+    data.staff=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    staffReady=true;loadState();render();
+  });
+  sb.channel('dpr').on('postgres_changes',{event:'*',schema:'public',table:'dpr_docs'},reload).subscribe();
+  window.addEventListener('focus',reload);
+}
+$('lform').onsubmit=async e=>{e.preventDefault();say('Signing in…');
+  const{data:result,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+  if(error)return say('Sign in failed. Check your email and password.',true);
+  $('password').value='';start(result.session)};
+$('signout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 render();
-if(db)db.collection('staff').onSnapshot(snap=>{
-  data.staff=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  staffReady=true;loadState();render();
-});
+(async()=>{
+  if(!window.supabase){showLogin();return say('Could not load the sign-in tool. Check your internet and reload.',true)}
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const{data:{session}}=await sb.auth.getSession();
+  showLogin();
+  if(session)start(session);else say('Sign in to see your records.');
+})();
 </script>
 </body>
 </html>
