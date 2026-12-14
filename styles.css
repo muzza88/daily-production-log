@@ -47,6 +47,27 @@ h2 { margin-bottom: 0; font-size: 20px; line-height: 1.25; }
 .stat-label, .stat-foot { color: var(--muted); font-size: 12px; }
 .stat-card-accent .stat-label, .stat-card-accent .stat-foot { color: #c3d7cc; }
 .stat-value { margin: 5px 0 1px; font-family: Manrope, sans-serif; font-size: 32px; line-height: 1.1; letter-spacing: -1px; }
+.report-panel { margin-bottom: 18px; padding: 22px; }
+.report-heading { align-items: center; margin-bottom: 18px; }
+.report-range { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+.report-actions { display: flex; align-items: center; gap: 10px; }
+.report-actions .button { min-height: 38px; gap: 12px; padding: 0 13px; font-size: 12px; }
+.report-actions .button:disabled { cursor: not-allowed; opacity: .5; }
+.report-filters { display: grid; grid-template-columns: 150px 170px 1fr; align-items: end; gap: 12px; margin-bottom: 15px; }
+.report-filters label { gap: 5px; color: #7a867e; font-size: 10px; }
+.report-filters input, .report-filters select { height: 37px; font-size: 12px; }
+.report-summary { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 18px; min-height: 37px; color: var(--muted); font-size: 11px; }
+.report-summary strong { color: var(--ink); font-family: Manrope, sans-serif; font-size: 14px; }
+.report-table-wrap { overflow-x: auto; }
+.report-table { width: 100%; border-collapse: collapse; text-align: left; }
+.report-table th { padding: 10px 9px; border-bottom: 1px solid var(--line); color: #87918a; font-size: 10px; font-weight: 700; }
+.report-table td { padding: 12px 9px; border-bottom: 1px solid #edf0ec; color: #59665e; font-size: 12px; vertical-align: top; }
+.report-table td:first-child { color: var(--ink); font-weight: 700; }
+.report-table td:last-child { color: var(--green); font-weight: 600; }
+.report-table tr:last-child td { border-bottom: 0; }
+.report-empty-cell { padding: 15px 9px !important; color: var(--muted) !important; font-weight: 500 !important; text-align: center; }
+.report-panel .records-state { min-height: 105px; }
+.report-panel .message { margin-bottom: 12px; }
 .workspace-grid { display: grid; grid-template-columns: minmax(320px, .87fr) minmax(0, 1.4fr); align-items: start; gap: 18px; }
 .panel { border: 1px solid var(--line); border-radius: 13px; background: var(--paper); box-shadow: var(--shadow); }
 .entry-panel { padding: 22px; }
@@ -115,6 +136,11 @@ code { padding: 2px 5px; border-radius: 4px; background: #eef1ed; color: var(--g
   .stat-card { min-height: 101px; padding: 13px 10px; }
   .stat-label, .stat-foot { font-size: 10px; }
   .stat-value { font-size: 26px; }
+  .report-panel { padding: 17px; }
+  .report-heading { align-items: flex-start; flex-direction: column; }
+  .report-filters { grid-template-columns: 1fr 1fr; }
+  .report-summary { grid-column: 1 / -1; justify-content: flex-start; }
+  .report-table { min-width: 570px; }
   .entry-panel, .records-panel { padding: 17px; }
   .records-heading { align-items: flex-start; flex-direction: column; }
   .filter-date { width: 100%; }

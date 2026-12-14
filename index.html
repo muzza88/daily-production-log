@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="config.js"></script>
   <script src="app.js" defer></script>
 </head>
@@ -79,6 +80,47 @@
           <strong id="stat-staff" class="stat-value">0</strong>
           <span class="stat-foot">contributors for this day</span>
         </article>
+      </section>
+
+      <section class="panel report-panel" aria-labelledby="report-title">
+        <div class="panel-heading report-heading">
+          <div>
+            <p class="eyebrow">TEAM PERFORMANCE</p>
+            <h2 id="report-title">Production report</h2>
+            <p id="report-range" class="report-range"></p>
+          </div>
+          <div class="report-actions">
+            <button id="download-report" class="button button-primary" type="button" disabled>Download PDF</button>
+          </div>
+        </div>
+        <div class="report-filters">
+          <label>Report period
+            <select id="report-period">
+              <option value="day">Daily</option>
+              <option value="week">Weekly</option>
+              <option value="month">Monthly</option>
+            </select>
+          </label>
+          <label>Include date
+            <input id="report-date" type="date" aria-label="Choose a date in the report period">
+          </label>
+          <div id="report-summary" class="report-summary" aria-live="polite">
+            <span><strong id="report-entry-count">0</strong> entries</span>
+            <span><strong id="report-staff-count">0</strong> staff</span>
+            <span><strong id="report-product-count">0</strong> products</span>
+          </div>
+        </div>
+        <p id="report-message" class="message" role="status"></p>
+        <div id="report-loading" class="records-state hidden"><span class="spinner"></span> Building report…</div>
+        <div id="report-empty" class="records-state hidden">No production entries for this period.</div>
+        <div id="report-table-wrap" class="report-table-wrap">
+          <table class="report-table">
+            <thead>
+              <tr><th scope="col">Staff member</th><th scope="col">Entries</th><th scope="col">Products</th><th scope="col">Production by unit</th></tr>
+            </thead>
+            <tbody id="report-rows"></tbody>
+          </table>
+        </div>
       </section>
 
       <div class="workspace-grid">
@@ -154,7 +196,7 @@
           <p id="records-message" class="message" role="status"></p>
         </section>
       </div>
-      <footer class="footer-note">Every entry is shared with signed-in members of your team.</footer>
+      <footer class="footer-note">Every entry is shared with signed-in members of your team. Weekly reports run Monday through Sunday.</footer>
     </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
