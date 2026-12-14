@@ -65,7 +65,7 @@ main.staff #ucard,main.staff #uplist,main.staff #scard,main.staff [data-del="sta
     <h1>Daily production record</h1>
     <div class="row">
       <label>Date<input type="date" id="day"></label>
-      <label>View<select id="range"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="365">Last 12 months</option></select></label>
+      <label>View<select id="range"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="365">Last 12 months</option><option value="custom">Custom period</option></select></label>
     </div>
   </div>
   <p id="msg" role="status" class="muted">Loading your records…</p>
@@ -119,6 +119,7 @@ main.staff #ucard,main.staff #uplist,main.staff #scard,main.staff [data-del="sta
   </section>
 
   <section id="report" hidden>
+    <div class="card row"><label>From date<input type="date" id="from"></label><label>To date<input type="date" id="to"></label></div>
     <div class="row between"><div><span class="key"></span>Good quantity<span class="key rej"></span>Rejected</div><button id="pdf" class="primary">Download PDF report</button></div>
     <div id="charts" style="display:flex;flex-direction:column;gap:16px"></div>
   </section>
@@ -158,8 +159,9 @@ function span(){
   if(v==='week'){a.setDate(a.getDate()-(a.getDay()+6)%7);b.setTime(a.getTime());b.setDate(a.getDate()+6)}
   else if(v==='month'){a.setDate(1);b.setMonth(b.getMonth()+1,0)}
   else if(v==='365')a.setDate(a.getDate()-364);
+  if(v==='custom'){const ok=id=>$(id).value>='2000'?$(id).value:'',x=ok('from')||ok('to')||iso(a),y=ok('to')||x;return x<=y?[x,y]:[y,x]}
   return[iso(a),iso(b)]}
-const PERIOD={day:'Daily',week:'Weekly',month:'Monthly',365:'Yearly'};
+const PERIOD={day:'Daily',week:'Weekly',month:'Monthly',365:'Yearly',custom:'Custom period'};
 const inSpan=x=>{const[a,b]=span();return x.date>=a&&x.date<=b};
 const unitOf=r=>deptOf(r)==='Production'?String(r.uom||''):'';
 const withUnit=(v,u)=>u?fmt(v)+' '+u:fmt(v);
@@ -177,7 +179,7 @@ function chartData(){
   const group=key=>{const m=new Map();for(const r of recs){const k=key(r),u=unitOf(r),id=JSON.stringify([k,u]),v=m.get(id)||{k,u,good:0,rej:0};v.good+=good(r);v.rej+=n(r.reject);m.set(id,v)}return[...m.values()]};
   const big=(a,b)=>a.u.localeCompare(b.u)||b.good-a.good;
   const label=(x,k)=>({...x,k:x.u?`${k} (${x.u})`:k});
-  const yearly=$('range').value==='365';
+  const[first,last]=span(),yearly=(new Date(last)-new Date(first))/864e5>62;
   return[[yearly?'Output by month':'Output by date',group(r=>yearly?r.date.slice(0,7):r.date).sort((a,b)=>a.k.localeCompare(b.k)||a.u.localeCompare(b.u)).map(x=>label(x,x.k))],
     ['Output by staff',group(r=>r.pic).sort(big).map(x=>label(x,name(x.k)))]];
 }
@@ -258,7 +260,8 @@ function loadState(){
 function sync(){
   if(!db)return;
   const end=new Date(span()[1]+'T12:00'),wanted=new Set();
-  for(let i=0;i<13;i++){const m=iso(new Date(end.getFullYear(),end.getMonth()-i,1)).slice(0,7);wanted.add('records/'+m);wanted.add('updates/'+m)}
+  const first=span()[0].slice(0,7);
+  for(let i=0;i<600;i++){const m=iso(new Date(end.getFullYear(),end.getMonth()-i,1)).slice(0,7);if(i>=13&&m<first)break;wanted.add('records/'+m);wanted.add('updates/'+m)}
   const rebuild=c=>data[c]=[...subs].filter(([k])=>k.startsWith(c+'/')).flatMap(([,x])=>x.rows);
   for(const[k,x]of subs)if(!wanted.has(k)){x.stop?.();subs.delete(k);rebuild(k.split('/')[0])}
   for(const k of wanted){
@@ -274,6 +277,7 @@ function sync(){
   loadState();
 }
 function render(){
+  if($('range').value!=='custom')[$('from').value,$('to').value]=span();
   sync();
   renderCharts();
   const staff=mine(data.staff);
@@ -326,7 +330,9 @@ document.addEventListener('click',async e=>{
 });
 $('rcancel').onclick=stopEdit;
 $('product').onchange=()=>{const last=mine(data.records).find(r=>r.product===$('product').value.trim()&&r.uom);if(last)$('uom').value=last.uom};
-$('day').onchange=$('range').onchange=render;
+$('day').onchange=render;
+$('range').onchange=()=>{if($('range').value==='custom')tab('report');render()};
+$('from').onchange=$('to').onchange=()=>{$('range').value='custom';render()};
 $('pdf').onclick=$('pdf2').onclick=async()=>{
   if(db&&loading())return say('Records are still loading. Try again in a moment.',true);
   if(!window.jspdf)return say('The PDF tool did not load. Reload the page and try again.',true);
