@@ -58,6 +58,16 @@ h2 { margin-bottom: 0; font-size: 20px; line-height: 1.25; }
 .report-filters input, .report-filters select { height: 37px; font-size: 12px; }
 .report-summary { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 18px; min-height: 37px; color: var(--muted); font-size: 11px; }
 .report-summary strong { color: var(--ink); font-family: Manrope, sans-serif; font-size: 14px; }
+.report-comparison { margin: 18px 0; padding: 16px; border: 1px solid #edf0ec; border-radius: 10px; background: #fbfcfa; }
+.report-comparison h3 { margin: 0; font-family: Manrope, sans-serif; font-size: 14px; }
+.comparison-note { margin: 4px 0 14px; color: var(--muted); font-size: 11px; }
+.comparison-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; }
+.comparison-chart h4 { margin: 0 0 11px; color: #536158; font-size: 11px; }
+.comparison-row { display: grid; grid-template-columns: minmax(75px, 130px) minmax(50px, 1fr) 65px; align-items: center; gap: 9px; margin: 8px 0; }
+.comparison-name { overflow: hidden; color: #536158; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.comparison-track { height: 9px; overflow: hidden; border-radius: 10px; background: #e9eee9; }
+.comparison-bar { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--green); }
+.comparison-value { color: var(--green); font-size: 11px; font-weight: 700; text-align: right; white-space: nowrap; }
 .report-table-wrap { overflow-x: auto; }
 .report-table { width: 100%; border-collapse: collapse; text-align: left; }
 .report-table th { padding: 10px 9px; border-bottom: 1px solid var(--line); color: #87918a; font-size: 10px; font-weight: 700; }

@@ -139,6 +139,37 @@
     .sort(([unitA], [unitB]) => unitA.localeCompare(unitB))
     .map(([unit, quantity]) => `${formatQuantity(quantity)} ${unit}`)
     .join(", ");
+  const getUnitComparisons = (staff) => [...new Set(staff.flatMap((member) => [...member.quantities.keys()]))]
+    .sort((unitA, unitB) => unitA.localeCompare(unitB))
+    .map((unit) => ({
+      unit,
+      members: staff.map((member) => ({
+        name: member.name,
+        quantity: member.quantities.get(unit) || 0
+      })).sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name))
+    }));
+
+  function renderStaffComparison(staff) {
+    const comparison = byId("report-comparison");
+    const unitComparisons = getUnitComparisons(staff);
+    comparison.innerHTML = `<h3>Staff production comparison</h3>
+      <p class="comparison-note">Each chart compares the same unit; different units are not combined.</p>
+      <div class="comparison-charts">${unitComparisons.map(({ unit, members }) => {
+        const maximum = Math.max(...members.map((member) => member.quantity));
+        return `<section class="comparison-chart" aria-label="Staff production in ${escapeHtml(unit)}">
+          <h4>Production (${escapeHtml(unit)})</h4>
+          ${members.map((member) => {
+            const width = maximum ? (member.quantity / maximum) * 100 : 0;
+            return `<div class="comparison-row">
+              <span class="comparison-name">${escapeHtml(member.name)}</span>
+              <span class="comparison-track"><span class="comparison-bar" style="width:${width}%"></span></span>
+              <span class="comparison-value">${escapeHtml(formatQuantity(member.quantity))}</span>
+            </div>`;
+          }).join("")}
+        </section>`;
+      }).join("")}</div>`;
+      comparison.classList.remove("hidden");
+  }
 
   async function loadReport() {
     const requestId = ++reportRequest;
@@ -148,6 +179,7 @@
       byId("report-loading").classList.add("hidden");
       byId("report-empty").classList.add("hidden");
       byId("report-table-wrap").classList.add("hidden");
+      byId("report-comparison").classList.add("hidden");
       byId("download-report").disabled = true;
       currentReport = null;
       return;
@@ -159,6 +191,7 @@
     const empty = byId("report-empty");
     const rows = byId("report-rows");
     const table = byId("report-table-wrap");
+    const comparison = byId("report-comparison");
     const message = byId("report-message");
     const download = byId("download-report");
     byId("report-range").textContent = reportRangeLabel(period, start, end);
@@ -167,6 +200,7 @@
     byId("report-product-count").textContent = "0";
     message.textContent = "";
     rows.replaceChildren();
+    comparison.classList.add("hidden");
     empty.classList.add("hidden");
     table.classList.add("hidden");
     loading.classList.remove("hidden");
@@ -203,6 +237,7 @@
     currentReport = { period, start, end, entries, staff, productCount };
     download.disabled = false;
     table.classList.remove("hidden");
+    renderStaffComparison(staff);
     rows.innerHTML = staff.map((member) => `<tr>
       <td>${escapeHtml(member.name)}</td>
       <td>${member.entries}</td>
@@ -267,6 +302,41 @@
       doc.text(outputLines, columns.output, y + 5);
       y += rowHeight;
     });
+    if (period === "month") {
+      const unitComparisons = getUnitComparisons(staff);
+      unitComparisons.forEach(({ unit, members }) => {
+        const drawChartPageHeader = (continued = false) => {
+          doc.addPage();
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(16);
+          doc.text("Monthly staff comparison", margin, 20);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(10);
+          doc.text(`${range} - production in ${pdfText(unit)}${continued ? " (continued)" : ""}`, margin, 28);
+          doc.setFontSize(8);
+          doc.setTextColor(120, 129, 123);
+          doc.text("Staff", margin, 38);
+          doc.text(`Quantity (${pdfText(unit)})`, 158, 38);
+          doc.setTextColor(28, 41, 37);
+          return 45;
+        };
+        const maximum = Math.max(...members.map((member) => member.quantity));
+        let chartY = drawChartPageHeader();
+        members.forEach((member) => {
+          const nameLines = doc.splitTextToSize(pdfText(member.name), 43);
+          const rowHeight = Math.max(nameLines.length * 4 + 3, 9);
+          if (chartY + rowHeight > pageHeight - 15) chartY = drawChartPageHeader(true);
+          doc.setFontSize(8);
+          doc.text(nameLines, margin, chartY + 4);
+          doc.setFillColor(36, 92, 69);
+          doc.rect(64, chartY + 1, maximum ? (member.quantity / maximum) * 88 : 0, 4, "F");
+          doc.text(pdfText(formatQuantity(member.quantity)), 158, chartY + 4);
+          doc.setDrawColor(232, 235, 229);
+          doc.line(margin, chartY + rowHeight, pageWidth - margin, chartY + rowHeight);
+          chartY += rowHeight;
+        });
+      });
+    }
     doc.setFontSize(8);
     doc.setTextColor(120, 129, 123);
     for (let page = 1; page <= doc.getNumberOfPages(); page += 1) {

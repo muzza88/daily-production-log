@@ -101,7 +101,7 @@
               <option value="month">Monthly</option>
             </select>
           </label>
-          <label>Include date
+          <label>Choose date
             <input id="report-date" type="date" aria-label="Choose a date in the report period">
           </label>
           <div id="report-summary" class="report-summary" aria-live="polite">
@@ -113,6 +113,7 @@
         <p id="report-message" class="message" role="status"></p>
         <div id="report-loading" class="records-state hidden"><span class="spinner"></span> Building report…</div>
         <div id="report-empty" class="records-state hidden">No production entries for this period.</div>
+        <div id="report-comparison" class="report-comparison hidden"></div>
         <div id="report-table-wrap" class="report-table-wrap">
           <table class="report-table">
             <thead>

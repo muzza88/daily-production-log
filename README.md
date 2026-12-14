@@ -21,8 +21,8 @@ Serve the repository root as static files. For a quick local preview, run `pytho
 - Production date, shift, staff member, product, quantity, and unit
 - Optional notes
 - A selected-day view and summary of entries, products, and staff
-- Staff performance reports for a day, Monday–Sunday week, or calendar month, with production totals kept separate by unit
-- Downloadable PDF copies of the displayed report
+- Staff performance reports for a selected date, Monday–Sunday week, or calendar month, with all staff compared by production quantity per unit
+- Downloadable PDF copies of the report; monthly PDFs include staff comparison graphs by unit
 - Shared signed-in access across devices, with delete confirmation
 
 Supported units are `units`, `kg`, `g`, `litres`, `boxes`, `cases`, and `batches`. Change the matching options in `index.html` and allowed values in `supabase/schema.sql` together if your team needs different units.
